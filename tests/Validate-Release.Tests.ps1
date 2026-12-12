@@ -53,10 +53,12 @@ try {
         throw 'Validate-Release.ps1 accepted an unexpected nested package-directory entry.'
     }
 
-    if ($output -notmatch 'Unexpected files or directories') {
-        throw "Validate-Release.ps1 failed for an unexpected reason: $output"
+    if ($LASTEXITCODE -ne 1 -or $output -notmatch 'Unexpected files or directories') {
+        throw "Validate-Release.ps1 failed unexpectedly (exit $LASTEXITCODE). $output"
     }
 
+    # The expected child failure must not become the PowerShell step's exit code.
+    $global:LASTEXITCODE = 0
     Write-Output 'Validate-Release nested-entry regression passed.'
 }
 finally {
