@@ -2,6 +2,39 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../build/Invoke-NestedPwsh.ps1')
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$validateDependencies = Join-Path $repositoryRoot 'scripts/Validate-PackageDependencies.ps1'
+$groups = @'
+<dependencies xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <group targetFramework="net8.0" />
+  <group targetFramework=".NETStandard2.0">
+    <dependency id="System.Text.Json" version="10.0.16" exclude="Build,Analyzers" />
+  </group>
+</dependencies>
+'@
+& $validateDependencies -Dependencies ([xml]$groups).DocumentElement
+& $validateDependencies -Dependencies ([xml]$groups.Replace('10.0.16', '11.0.1')).DocumentElement
+foreach ($invalid in @(
+    $groups.Replace('10.0.16', '10.0.12')
+    $groups.Replace('10.0.16', '10.0.15')
+    $groups.Replace('10.0.16', '11.0.0')
+    $groups.Replace('10.0.16', '[10.0.16]')
+    $groups.Replace('System.Text.Json', 'Other')
+    $groups.Replace('  </group>', '    <dependency id="Other" version="1.0.0" /></group>')
+    $groups.Replace('<group targetFramework="net8.0" />', '')
+    $groups.Replace('net8.0', '.NETStandard2.0')
+    $groups.Replace('net8.0" />', 'net8.0"><dependency id="System.Text.Json" version="10.0.16" /></group>')
+)) {
+    try {
+        & $validateDependencies -Dependencies ([xml]$invalid).DocumentElement
+    }
+    catch {
+        if ($_.Exception.Message -notlike 'Invalid package dependencies*') { throw }
+        continue
+    }
+    throw "Accepted unexpected dependencies $invalid"
+}
+Write-Output 'Package dependency regressions passed.'
+
 $packageDirectory = Join-Path ([IO.Path]::GetTempPath()) "keelmatrix-release-validation-$([Guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $packageDirectory | Out-Null
 

@@ -536,6 +536,10 @@ jobs:
         if: needs.resolve-version.outputs.is_release != 'true'
         run: dotnet pack src/KeelMatrix.Telemetry/KeelMatrix.Telemetry.csproj --configuration Release --no-build --include-symbols -p:Version=${{ needs.resolve-version.outputs.version }} -p:SymbolPackageFormat=snupkg --output ./artifacts/packages
 
+      - name: Test package validation
+        shell: pwsh
+        run: ./tests/Validate-Release.Tests.ps1
+
       - name: Validate package artifacts
         shell: pwsh
         run: |

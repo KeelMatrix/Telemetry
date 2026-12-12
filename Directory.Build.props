@@ -3,7 +3,7 @@
 
   <PropertyGroup>
     <!-- Centralized versioning -->
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <PackageVersion>$(Version)</PackageVersion>
     <AssemblyVersion Condition="'$(AssemblyVersion)' == ''">$(Version).0</AssemblyVersion>
     <FileVersion Condition="'$(FileVersion)' == ''">$(Version).0</FileVersion>

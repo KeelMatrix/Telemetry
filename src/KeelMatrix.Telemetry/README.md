@@ -14,6 +14,11 @@ It is published as open source for transparency and auditing, but it is not inte
 - Narrow repo-status inspection for consuming tools
 - Small public API surface
 
+## Dependencies
+
+- The `net8.0` asset uses the framework's JSON APIs and has no NuGet dependencies.
+- The `netstandard2.0` asset requires `System.Text.Json` 10.0.16 or later.
+
 ## Important
 
 This package is infrastructure, not a standalone end-user product.

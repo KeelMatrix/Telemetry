@@ -172,6 +172,7 @@ try {
         $nuspec = [xml](Read-ZipEntryText $nuspecEntry)
         $metadata = $nuspec.SelectSingleNode("//*[local-name()='metadata']")
         Assert-Condition ($null -ne $metadata) 'The nuspec has no metadata element.'
+        & (Join-Path $PSScriptRoot 'Validate-PackageDependencies.ps1') -Dependencies $metadata.SelectSingleNode("*[local-name()='dependencies']")
         Assert-Condition ($metadata.SelectSingleNode("*[local-name()='id']").InnerText -eq 'KeelMatrix.Telemetry') 'The nuspec package ID is incorrect.'
         Assert-Condition ($metadata.SelectSingleNode("*[local-name()='version']").InnerText -eq $Version) 'The nuspec version does not match the release version.'
         Assert-Condition ($metadata.SelectSingleNode("*[local-name()='readme']").InnerText -eq 'README.md') 'The nuspec README metadata is incorrect.'

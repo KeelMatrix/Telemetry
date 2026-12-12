@@ -107,7 +107,8 @@ If you need dashboards, funnels, user profiles, feature flags, or arbitrary even
 
 ## Repository notes
 
-- Target frameworks: `net8.0` and `netstandard2.0`
+- The `net8.0` asset uses the framework's JSON APIs and has no NuGet dependencies.
+- The `netstandard2.0` asset requires `System.Text.Json` 10.0.16 or later.
 - SourceLink and symbols are enabled
 - Public API analyzers are used to keep the surface stable
 

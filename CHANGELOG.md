@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Changed
+
+- Raised the minimum `System.Text.Json` version for .NET Standard 2.0 from 10.0.12 to 10.0.16. The .NET 8 package asset still has no NuGet dependencies.
+
 ## [0.1.1] - 2026-09-23
 
 ### Changed
