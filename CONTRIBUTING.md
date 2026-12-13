@@ -12,11 +12,13 @@ Thank you for considering contributing to this project! We welcome contributions
 
 1. Fork the repository and create your feature branch from `main`: `git checkout -b my-feature`.
 2. If you've added code that should be tested, add tests.
-3. Ensure the test suite passes by running `dotnet test KeelMatrix.Telemetry.slnx --configuration Release`.
-4. Ensure the solution builds in release mode: `dotnet build KeelMatrix.Telemetry.slnx --configuration Release`.
-5. If you changed packable code or package metadata, verify the NuGet package builds locally:
+3. Restore with `dotnet restore KeelMatrix.Telemetry.slnx --configfile NuGet.config`.
+4. Run `pwsh ./scripts/Validate-Solution.ps1` from the repository root. It verifies C# whitespace and checks direct and transitive dependencies for known vulnerabilities. Findings and incomplete reports fail validation.
+5. Build with `dotnet build KeelMatrix.Telemetry.slnx --configuration Release --no-restore`.
+6. Run `dotnet test KeelMatrix.Telemetry.slnx --configuration Release --no-build`.
+7. If you changed packable code or package metadata, verify the NuGet package builds locally:
    `dotnet pack src/KeelMatrix.Telemetry/KeelMatrix.Telemetry.csproj --configuration Release --no-build --include-symbols --p:SymbolPackageFormat=snupkg --output ./artifacts/packages`
-6. Update any relevant documentation (README, examples, etc.).
+8. Update any relevant documentation (README, examples, etc.).
 
 ## Submitting a Pull Request
 
@@ -48,6 +50,6 @@ When you add or change a public member in a packable project:
 ## Release and versioning
 
 - Package versioning is centralized in `Directory.Build.props`. Release tags use the `vX.Y.Z` form; CI passes the derived version explicitly to build, test, and pack so the package, assembly metadata, and telemetry metadata stay aligned.
-- CI validates pushes and pull requests on Windows, Linux, and macOS, then packs the NuGet package.
+- CI validates pushes and pull requests on Windows, Linux, and macOS, with an Ubuntu-only path for Dependabot. Both paths run the solution checks on Ubuntu before building. Packaging requires successful validation.
 - Publishing happens only when a Git tag matching `v*` is pushed. That workflow pushes the package to NuGet.org and creates a GitHub release.
 - After building the release artifacts, validate the exact package set and an isolated consumer with `pwsh ./scripts/Validate-Release.ps1 -Version X.Y.Z -Tag vX.Y.Z -PackageDirectory ./artifacts/packages -RequireFinalizedChangelog -RunConsumerSmoke`.

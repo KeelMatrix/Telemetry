@@ -175,7 +175,7 @@ public sealed class TelemetryHttpSenderIntegrationTests : IDisposable {
                     ctx.Response.ContentType = "application/json";
                     if (NeverEndingResponseBody) {
                         ctx.Response.ContentLength64 = 1024 * 1024 * 1024;
-                        byte[] prefix = [ (byte)'{' ];
+                        byte[] prefix = [(byte)'{'];
                         await ctx.Response.OutputStream.WriteAsync(prefix, token);
                         ResponseStarted.TrySetResult(true);
                         await Task.Delay(Timeout.InfiniteTimeSpan, token);

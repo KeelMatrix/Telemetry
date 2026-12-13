@@ -143,169 +143,169 @@ namespace KeelMatrix.Telemetry.Infrastructure {
             while (!token.IsCancellationRequested) {
                 try {
                     try {
-                    // The timeout gives stale processing claims a bounded repeated recovery
-                    // opportunity even when the process receives no new tracking call.
-                    _ = await signal.WaitAsync(QueueRecoveryPollInterval, token).ConfigureAwait(false);
-                    Volatile.Write(ref signalPending, 0);
-                }
-                catch {
-                    break;
-                }
-
-                if (Interlocked.Exchange(ref queueRecoveryResetRequested, 0) == 1) {
-                    queueInitializationFailures = 0;
-                    queueWriteFailures = 0;
-                }
-
-                if (TelemetryConfig.IsTelemetryDisabled() || TelemetryConfig.ResolveRepositoryTelemetryDisableOnWorkerThread()) {
-                    Interlocked.Exchange(ref hasPendingWork, 0);
-                    ResetBackoff();
-                    continue;
-                }
-
-                try {
-                    runtimeContext.EnsureRootDirectoryResolvedOnWorkerThread();
-                }
-                catch {
-                    // swallow
-                }
-
-                if (queue is null && queueInitializationFailures >= MaxQueueRecoveryAttempts)
-                    continue;
-
-                var telemetryQueue = GetQueueOnWorkerThread();
-                if (telemetryQueue is null) {
-                    queueInitializationFailures++;
-                    if (queueInitializationFailures <= MaxQueueRecoveryAttempts) {
-                        await ApplyQueueRecoveryDelay(queueInitializationFailures, token).ConfigureAwait(false);
-                        Signal();
-                    }
-
-                    continue;
-                }
-
-                queueInitializationFailures = 0;
-
-                // Resolve telemetry identities once on the worker thread (best-effort).
-                if (!identitiesResolved && !TelemetryConfig.IsTelemetryDisabled()) {
-                    try {
-                        _ = projectIdentityProvider.EnsureResolvedOnWorkerThread();
-                        identitiesResolved = true;
+                        // The timeout gives stale processing claims a bounded repeated recovery
+                        // opportunity even when the process receives no new tracking call.
+                        _ = await signal.WaitAsync(QueueRecoveryPollInterval, token).ConfigureAwait(false);
+                        Volatile.Write(ref signalPending, 0);
                     }
                     catch {
-                        // Broken identity state must hard-disable telemetry so we never emit
-                        // under a placeholder or partial telemetry identity.
-                        TelemetryConfig.DisableTelemetryForCurrentProcess();
-                    }
-                }
-
-                // Plan & enqueue new telemetry based on requests (marker I/O happens here, not on caller)
-                bool requestsNeedRetry = false;
-                var enqueueRecoveryExhausted =
-                    queueWriteFailures >= MaxQueueRecoveryAttempts && HasPendingRequest();
-
-                if (!enqueueRecoveryExhausted) {
-                    try {
-                        requestsNeedRetry = ProcessRequestsOnWorkerThread(telemetryQueue);
-                    }
-                    catch {
-                        // swallow; telemetry must never impact host
-                    }
-                }
-                // The initial failed enqueue counts as attempt one. Once the finite budget
-                // is exhausted, leave the request flag set and keep the queue available for
-                // draining existing work, but do not re-run request planning or marker I/O.
-
-                if (requestsNeedRetry) {
-                    queueWriteFailures++;
-                    if (queueWriteFailures <= MaxQueueRecoveryAttempts) {
-                        await ApplyQueueRecoveryDelay(queueWriteFailures, token).ConfigureAwait(false);
-                        Signal();
-                    }
-                    else {
-                        // Best-effort capacity is bounded. The request flags remain set as
-                        // durable intent, but no further I/O is attempted until a later
-                        // public request resets this budget.
-                    }
-                }
-                else if (!enqueueRecoveryExhausted) {
-                    queueWriteFailures = 0;
-                }
-
-                // Deliver any queued items (including backlog from previous runs)
-                if (TelemetryConfig.IsTelemetryDisabled()) {
-                    // Policy: if disabled, do not send anything, including backlog.
-                    // Also avoid touching the queue to prevent unintended I/O.
-                    Interlocked.Exchange(ref hasPendingWork, 0);
-                    ResetBackoff();
-                    continue;
-                }
-
-                while (!token.IsCancellationRequested) {
-                    if (TelemetryConfig.IsTelemetryDisabled()) {
-                        Interlocked.Exchange(ref hasPendingWork, 0);
-                        ResetBackoff();
                         break;
                     }
 
-                    bool anyAttempted = false;
-                    bool anyFailed = false;
+                    if (Interlocked.Exchange(ref queueRecoveryResetRequested, 0) == 1) {
+                        queueInitializationFailures = 0;
+                        queueWriteFailures = 0;
+                    }
+
+                    if (TelemetryConfig.IsTelemetryDisabled() || TelemetryConfig.ResolveRepositoryTelemetryDisableOnWorkerThread()) {
+                        Interlocked.Exchange(ref hasPendingWork, 0);
+                        ResetBackoff();
+                        continue;
+                    }
 
                     try {
-                        var claimedItems = telemetryQueue.TryClaim(4).ToList();
-                        for (var index = 0; index < claimedItems.Count; index++) {
-                            var item = claimedItems[index];
+                        runtimeContext.EnsureRootDirectoryResolvedOnWorkerThread();
+                    }
+                    catch {
+                        // swallow
+                    }
 
-                            // Opt-out can change while an earlier request is in flight. Claims
-                            // that have not started must be returned without counting a failure.
-                            if (TelemetryConfig.IsTelemetryDisabled()) {
-                                telemetryQueue.Release(item);
-                                for (index++; index < claimedItems.Count; index++)
-                                    telemetryQueue.Release(claimedItems[index]);
+                    if (queue is null && queueInitializationFailures >= MaxQueueRecoveryAttempts)
+                        continue;
 
-                                Interlocked.Exchange(ref hasPendingWork, 0);
-                                ResetBackoff();
-                                break;
-                            }
+                    var telemetryQueue = GetQueueOnWorkerThread();
+                    if (telemetryQueue is null) {
+                        queueInitializationFailures++;
+                        if (queueInitializationFailures <= MaxQueueRecoveryAttempts) {
+                            await ApplyQueueRecoveryDelay(queueInitializationFailures, token).ConfigureAwait(false);
+                            Signal();
+                        }
 
-                            anyAttempted = true;
+                        continue;
+                    }
 
-                            try {
-                                if (await httpSender.TrySendAsync(item.Envelope.PayloadJson, token).ConfigureAwait(false)) {
-                                    telemetryQueue.Complete(item);
+                    queueInitializationFailures = 0;
+
+                    // Resolve telemetry identities once on the worker thread (best-effort).
+                    if (!identitiesResolved && !TelemetryConfig.IsTelemetryDisabled()) {
+                        try {
+                            _ = projectIdentityProvider.EnsureResolvedOnWorkerThread();
+                            identitiesResolved = true;
+                        }
+                        catch {
+                            // Broken identity state must hard-disable telemetry so we never emit
+                            // under a placeholder or partial telemetry identity.
+                            TelemetryConfig.DisableTelemetryForCurrentProcess();
+                        }
+                    }
+
+                    // Plan & enqueue new telemetry based on requests (marker I/O happens here, not on caller)
+                    bool requestsNeedRetry = false;
+                    var enqueueRecoveryExhausted =
+                        queueWriteFailures >= MaxQueueRecoveryAttempts && HasPendingRequest();
+
+                    if (!enqueueRecoveryExhausted) {
+                        try {
+                            requestsNeedRetry = ProcessRequestsOnWorkerThread(telemetryQueue);
+                        }
+                        catch {
+                            // swallow; telemetry must never impact host
+                        }
+                    }
+                    // The initial failed enqueue counts as attempt one. Once the finite budget
+                    // is exhausted, leave the request flag set and keep the queue available for
+                    // draining existing work, but do not re-run request planning or marker I/O.
+
+                    if (requestsNeedRetry) {
+                        queueWriteFailures++;
+                        if (queueWriteFailures <= MaxQueueRecoveryAttempts) {
+                            await ApplyQueueRecoveryDelay(queueWriteFailures, token).ConfigureAwait(false);
+                            Signal();
+                        }
+                        else {
+                            // Best-effort capacity is bounded. The request flags remain set as
+                            // durable intent, but no further I/O is attempted until a later
+                            // public request resets this budget.
+                        }
+                    }
+                    else if (!enqueueRecoveryExhausted) {
+                        queueWriteFailures = 0;
+                    }
+
+                    // Deliver any queued items (including backlog from previous runs)
+                    if (TelemetryConfig.IsTelemetryDisabled()) {
+                        // Policy: if disabled, do not send anything, including backlog.
+                        // Also avoid touching the queue to prevent unintended I/O.
+                        Interlocked.Exchange(ref hasPendingWork, 0);
+                        ResetBackoff();
+                        continue;
+                    }
+
+                    while (!token.IsCancellationRequested) {
+                        if (TelemetryConfig.IsTelemetryDisabled()) {
+                            Interlocked.Exchange(ref hasPendingWork, 0);
+                            ResetBackoff();
+                            break;
+                        }
+
+                        bool anyAttempted = false;
+                        bool anyFailed = false;
+
+                        try {
+                            var claimedItems = telemetryQueue.TryClaim(4).ToList();
+                            for (var index = 0; index < claimedItems.Count; index++) {
+                                var item = claimedItems[index];
+
+                                // Opt-out can change while an earlier request is in flight. Claims
+                                // that have not started must be returned without counting a failure.
+                                if (TelemetryConfig.IsTelemetryDisabled()) {
+                                    telemetryQueue.Release(item);
+                                    for (index++; index < claimedItems.Count; index++)
+                                        telemetryQueue.Release(claimedItems[index]);
+
+                                    Interlocked.Exchange(ref hasPendingWork, 0);
+                                    ResetBackoff();
+                                    break;
                                 }
-                                else {
+
+                                anyAttempted = true;
+
+                                try {
+                                    if (await httpSender.TrySendAsync(item.Envelope.PayloadJson, token).ConfigureAwait(false)) {
+                                        telemetryQueue.Complete(item);
+                                    }
+                                    else {
+                                        telemetryQueue.Abandon(item);
+                                        anyFailed = true;
+                                    }
+                                }
+                                catch {
                                     telemetryQueue.Abandon(item);
                                     anyFailed = true;
                                 }
                             }
-                            catch {
-                                telemetryQueue.Abandon(item);
-                                anyFailed = true;
+                        }
+                        catch { /* swallow */ }
+
+                        if (!anyAttempted) {
+                            Interlocked.Exchange(ref hasPendingWork, 0);
+                            break;
+                        }
+
+                        if (anyFailed) {
+                            try {
+                                retryBackoffStartedForTests?.Invoke();
                             }
-                        }
-                    }
-                    catch { /* swallow */ }
+                            catch {
+                                // Test synchronization must never affect delivery.
+                            }
 
-                    if (!anyAttempted) {
-                        Interlocked.Exchange(ref hasPendingWork, 0);
-                        break;
-                    }
-
-                    if (anyFailed) {
-                        try {
-                            retryBackoffStartedForTests?.Invoke();
-                        }
-                        catch {
-                            // Test synchronization must never affect delivery.
+                            await ApplyBackoff(token).ConfigureAwait(false);
+                            Signal(); // ensure retry even without new enqueue
+                            break;
                         }
 
-                        await ApplyBackoff(token).ConfigureAwait(false);
-                        Signal(); // ensure retry even without new enqueue
-                        break;
-                    }
-
-                    ResetBackoff();
+                        ResetBackoff();
                     }
                 }
                 finally {

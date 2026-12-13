@@ -73,7 +73,7 @@ public sealed class DurableTelemetryQueueIntegrationTests {
             BindingFlags.Static | BindingFlags.NonPublic);
 
         method.Should().NotBeNull();
-        var result = (bool)method!.Invoke(null, [target, "{}"] )!;
+        var result = (bool)method!.Invoke(null, [target, "{}"])!;
 
         result.Should().BeFalse();
         Directory.EnumerateFiles(runtime.PendingDir, "*.tmp").Should().BeEmpty();

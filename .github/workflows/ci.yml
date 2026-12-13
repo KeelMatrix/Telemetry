@@ -93,6 +93,16 @@ jobs:
       - name: Restore
         run: dotnet restore KeelMatrix.Telemetry.slnx --configfile NuGet.config
 
+      - name: Test solution checks
+        if: matrix.os == 'ubuntu-latest'
+        shell: pwsh
+        run: ./tests/Validate-Solution.Tests.ps1
+
+      - name: Verify whitespace and audit direct and transitive dependencies
+        if: matrix.os == 'ubuntu-latest'
+        shell: pwsh
+        run: ./scripts/Validate-Solution.ps1
+
       - name: Build
         run: dotnet build KeelMatrix.Telemetry.slnx --configuration Release --no-restore -p:Version=${{ needs.resolve-version.outputs.version }}
 
@@ -492,6 +502,14 @@ jobs:
 
       - name: Restore
         run: dotnet restore KeelMatrix.Telemetry.slnx --configfile NuGet.config
+
+      - name: Test solution checks
+        shell: pwsh
+        run: ./tests/Validate-Solution.Tests.ps1
+
+      - name: Verify whitespace and audit direct and transitive dependencies
+        shell: pwsh
+        run: ./scripts/Validate-Solution.ps1
 
       - name: Build
         run: dotnet build KeelMatrix.Telemetry.slnx --configuration Release --no-restore -p:Version=${{ needs.resolve-version.outputs.version }}
